@@ -1,41 +1,35 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-type Categoria = 'comida' | 'transporte' | 'ocio' | 'estudio';
-
-type Gasto = {
-  id: number;
-  descripcion: string;
-  categoria: Categoria;
-  monto: number;
-  pagado: boolean;
-};
-
-const GASTOS_INICIALES: Gasto[] = [
-  { id: 1, descripcion: 'Almuerzo en cafetería', categoria: 'comida', monto: 120, pagado: true },
-  { id: 2, descripcion: 'Bus de la semana', categoria: 'transporte', monto: 150, pagado: true },
-  { id: 3, descripcion: 'Impresión de proyecto', categoria: 'estudio', monto: 85, pagado: false },
-  { id: 4, descripcion: 'Cine con amigos', categoria: 'ocio', monto: 180, pagado: false },
-  { id: 5, descripcion: 'Libro de cálculo', categoria: 'estudio', monto: 450, pagado: false },
-  { id: 6, descripcion: 'Taxi de regreso', categoria: 'transporte', monto: 90, pagado: true },
-  { id: 7, descripcion: 'Cena', categoria: 'comida', monto: 140, pagado: false },
-  { id: 8, descripcion: 'Suscripción de música', categoria: 'ocio', monto: 99, pagado: true },
-];
+import FilaGasto from './src/components/FilaGasto';
+import FiltrosCategoria from './src/components/FiltrosCategoria';
+import { GASTOS_INICIALES } from './src/data/gastos';
+import type { FiltroCategoria, Gasto } from './src/types/Gasto';
 
 const PRESUPUESTO_MINIMO = 500;
 const PRESUPUESTO_MAXIMO = 5000;
 const AJUSTE_PRESUPUESTO = 100;
 
 export default function App() {
-  const [gastos] = useState<Gasto[]>(GASTOS_INICIALES);
+  const [gastos, establecerGastos] = useState<Gasto[]>(GASTOS_INICIALES);
   const [presupuesto, establecerPresupuesto] = useState<number>(1500);
+  const [filtroCategoria, establecerFiltroCategoria] = useState<FiltroCategoria>('todas');
 
   const enMinimo = presupuesto <= PRESUPUESTO_MINIMO;
   const enMaximo = presupuesto >= PRESUPUESTO_MAXIMO;
+  const gastosVisibles = filtroCategoria === 'todas'
+    ? gastos
+    : gastos.filter((gasto) => gasto.categoria === filtroCategoria);
 
   function ajustarPresupuesto(ajuste: number) {
     establecerPresupuesto((anterior) =>
       Math.min(PRESUPUESTO_MAXIMO, Math.max(PRESUPUESTO_MINIMO, anterior + ajuste)),
+    );
+  }
+
+  function alternarPago(id: number) {
+    establecerGastos((anteriores) =>
+      anteriores.map((gasto) => gasto.id === id ? { ...gasto, pagado: !gasto.pagado } : gasto),
     );
   }
 
@@ -68,7 +62,13 @@ export default function App() {
           </Pressable>
         </View>
       </View>
-      <Text style={estilos.etiqueta}>Gastos registrados ({gastos.length})</Text>
+      <View style={estilos.lista}>
+        <Text accessibilityRole="header" style={estilos.subtitulo}>Gastos registrados</Text>
+        <FiltrosCategoria filtroActivo={filtroCategoria} alSeleccionar={establecerFiltroCategoria} />
+        {gastosVisibles.map((gasto, indice) => (
+          <FilaGasto key={gasto.id} gasto={gasto} posicion={indice + 1} alAlternarPago={alternarPago} />
+        ))}
+      </View>
     </ScrollView>
   );
 }
@@ -77,6 +77,8 @@ const estilos = StyleSheet.create({
   pantalla: { flex: 1, backgroundColor: '#F2F5F9' },
   contenido: { width: '100%', maxWidth: 560, alignSelf: 'center', padding: 24, paddingTop: 64, gap: 20 },
   titulo: { color: '#192B43', fontSize: 28, fontWeight: '700' },
+  subtitulo: { color: '#192B43', fontSize: 20, fontWeight: '700' },
+  lista: { gap: 12 },
   tarjeta: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 20, gap: 8 },
   etiqueta: { color: '#475569', fontSize: 16 },
   monto: { color: '#192B43', fontSize: 32, fontWeight: '700' },
