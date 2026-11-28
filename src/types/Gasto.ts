@@ -12,6 +12,8 @@ export type Gasto = {
 
 export type MayorGasto = { categoria: Categoria; monto: number };
 
+export type GastoEliminado = { gasto: Gasto; idSiguiente: number | null };
+
 export type ProgresoPresupuesto = {
   porcentaje: number;
   ancho: number;

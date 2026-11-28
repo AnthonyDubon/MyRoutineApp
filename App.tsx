@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import FilaGasto from './src/components/FilaGasto';
 import FiltrosCategoria from './src/components/FiltrosCategoria';
 import ResumenGastos from './src/components/ResumenGastos';
 import { CATEGORIAS, GASTOS_INICIALES } from './src/data/gastos';
-import type { Categoria, FiltroCategoria, Gasto, MayorGasto, ProgresoPresupuesto } from './src/types/Gasto';
+import type { Categoria, FiltroCategoria, Gasto, GastoEliminado, MayorGasto, ProgresoPresupuesto } from './src/types/Gasto';
 
 const PRESUPUESTO_MINIMO = 500;
 const PRESUPUESTO_MAXIMO = 5000;
@@ -20,6 +20,22 @@ export default function App() {
   const [presupuesto, establecerPresupuesto] = useState<number>(1500);
   const [filtroCategoria, establecerFiltroCategoria] = useState<FiltroCategoria>('todas');
   const [soloPendientes, establecerSoloPendientes] = useState<boolean>(false);
+  const [cargando, establecerCargando] = useState<boolean>(true);
+  const [gastoEliminado, establecerGastoEliminado] = useState<GastoEliminado | null>(null);
+
+  useEffect(() => {
+    const temporizador = setTimeout(() => establecerCargando(false), 1500);
+    return () => clearTimeout(temporizador);
+  }, []);
+
+  useEffect(() => {
+    if (gastoEliminado === null) return;
+
+    const temporizador = setTimeout(() => {
+      establecerGastoEliminado((actual) => actual === gastoEliminado ? null : actual);
+    }, 5000);
+    return () => clearTimeout(temporizador);
+  }, [gastoEliminado]);
 
   const enMinimo = presupuesto <= PRESUPUESTO_MINIMO;
   const enMaximo = presupuesto >= PRESUPUESTO_MAXIMO;
@@ -72,47 +88,90 @@ export default function App() {
   }
 
   function eliminarGasto(id: number) {
+    const posicion = gastos.findIndex((gasto) => gasto.id === id);
+    const gasto = gastos[posicion];
+    if (!gasto) return;
+
+    // El siguiente gasto conserva el lugar original aunque se agreguen gastos al inicio.
+    establecerGastoEliminado({ gasto, idSiguiente: gastos[posicion + 1]?.id ?? null });
     establecerGastos((anteriores) => anteriores.filter((gasto) => gasto.id !== id));
   }
 
-  return (
-    <ScrollView style={estilos.pantalla} contentContainerStyle={estilos.contenido}>
-      <Text accessibilityRole="header" style={estilos.titulo}>Mis gastos de la semana</Text>
-      <ResumenGastos
-        presupuesto={presupuesto}
-        totalSemanal={totalSemanal}
-        totalPendiente={totalPendiente}
-        totalVisible={totalVisible}
-        mayorGasto={mayorGasto}
-        progreso={progreso}
-        enMinimo={enMinimo}
-        enMaximo={enMaximo}
-        alReducir={() => ajustarPresupuesto(-AJUSTE_PRESUPUESTO)}
-        alAumentar={() => ajustarPresupuesto(AJUSTE_PRESUPUESTO)}
-      />
-      <View style={estilos.lista}>
-        <Text accessibilityRole="header" style={estilos.subtitulo}>Gastos registrados</Text>
-        <FiltrosCategoria filtroActivo={filtroCategoria} alSeleccionar={establecerFiltroCategoria} />
-        <View style={estilos.filtroPendientes}>
-          <Text style={estilos.etiqueta}>Solo pendientes</Text>
-          <Switch
-            accessibilityLabel="Solo pendientes"
-            value={soloPendientes}
-            onValueChange={establecerSoloPendientes}
-          />
-        </View>
-        {gastosVisibles.length === 0 && <Text style={estilos.etiqueta}>{mensajeVacio}</Text>}
-        {gastosVisibles.map((gasto, indice) => (
-          <FilaGasto
-            key={gasto.id}
-            gasto={gasto}
-            posicion={indice + 1}
-            alAlternarPago={alternarPago}
-            alEliminar={eliminarGasto}
-          />
-        ))}
+  function deshacerEliminacion() {
+    if (gastoEliminado === null) return;
+
+    const { gasto, idSiguiente } = gastoEliminado;
+    establecerGastos((anteriores) => {
+      if (anteriores.some((existente) => existente.id === gasto.id)) return anteriores;
+
+      const indiceSiguiente = anteriores.findIndex((existente) => existente.id === idSiguiente);
+      const posicion = indiceSiguiente === -1 ? anteriores.length : indiceSiguiente;
+      return [...anteriores.slice(0, posicion), gasto, ...anteriores.slice(posicion)];
+    });
+    establecerGastoEliminado(null);
+  }
+
+  if (cargando) {
+    return (
+      <View style={[estilos.pantalla, estilos.carga]}>
+        <ActivityIndicator size="large" color="#1D4F91" />
+        <Text style={estilos.etiqueta}>Cargando gastos…</Text>
       </View>
-    </ScrollView>
+    );
+  }
+
+  return (
+    <View style={estilos.pantalla}>
+      <ScrollView contentContainerStyle={estilos.contenido}>
+        <Text accessibilityRole="header" style={estilos.titulo}>Mis gastos de la semana</Text>
+        <ResumenGastos
+          presupuesto={presupuesto}
+          totalSemanal={totalSemanal}
+          totalPendiente={totalPendiente}
+          totalVisible={totalVisible}
+          mayorGasto={mayorGasto}
+          progreso={progreso}
+          enMinimo={enMinimo}
+          enMaximo={enMaximo}
+          alReducir={() => ajustarPresupuesto(-AJUSTE_PRESUPUESTO)}
+          alAumentar={() => ajustarPresupuesto(AJUSTE_PRESUPUESTO)}
+        />
+        <View style={estilos.lista}>
+          <Text accessibilityRole="header" style={estilos.subtitulo}>Gastos registrados</Text>
+          <FiltrosCategoria filtroActivo={filtroCategoria} alSeleccionar={establecerFiltroCategoria} />
+          <View style={estilos.filtroPendientes}>
+            <Text style={estilos.etiqueta}>Solo pendientes</Text>
+            <Switch
+              accessibilityLabel="Solo pendientes"
+              value={soloPendientes}
+              onValueChange={establecerSoloPendientes}
+            />
+          </View>
+          {gastosVisibles.length === 0 && <Text style={estilos.etiqueta}>{mensajeVacio}</Text>}
+          {gastosVisibles.map((gasto, indice) => (
+            <FilaGasto
+              key={gasto.id}
+              gasto={gasto}
+              posicion={indice + 1}
+              alAlternarPago={alternarPago}
+              alEliminar={eliminarGasto}
+            />
+          ))}
+        </View>
+      </ScrollView>
+      {gastoEliminado && (
+        <View style={estilos.pie}>
+          <View style={estilos.aviso}>
+            <Text accessibilityLiveRegion="polite" style={estilos.textoAviso}>
+              Se eliminó «{gastoEliminado.gasto.descripcion}».
+            </Text>
+            <Pressable accessibilityRole="button" onPress={deshacerEliminacion} style={estilos.deshacer}>
+              <Text style={estilos.textoDeshacer}>Deshacer</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -124,4 +183,21 @@ const estilos = StyleSheet.create({
   lista: { gap: 12 },
   filtroPendientes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   etiqueta: { color: '#475569', fontSize: 16 },
+  carga: { justifyContent: 'center', alignItems: 'center', gap: 12 },
+  pie: { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 32, alignItems: 'center' },
+  aviso: {
+    width: '100%',
+    maxWidth: 512,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingHorizontal: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+  },
+  textoAviso: { color: '#192B43', fontSize: 16, flexShrink: 1, paddingVertical: 8 },
+  deshacer: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 },
+  textoDeshacer: { color: '#1D4F91', fontSize: 16, fontWeight: '700' },
 });
