@@ -1,4 +1,7 @@
-import type { Categoria, Gasto } from '../types/Gasto';
+import type { Categoria, FiltroCategoria, Gasto } from '../types/Gasto';
+
+export const CATEGORIAS: readonly Categoria[] = ['comida', 'transporte', 'ocio', 'estudio'];
+export const OPCIONES_FILTRO: readonly FiltroCategoria[] = ['todas', ...CATEGORIAS];
 
 export const NOMBRES_CATEGORIAS: Record<Categoria, string> = {
   comida: 'Comida',

@@ -9,3 +9,12 @@ export type Gasto = {
   monto: number;
   pagado: boolean;
 };
+
+export type MayorGasto = { categoria: Categoria; monto: number };
+
+export type ProgresoPresupuesto = {
+  porcentaje: number;
+  ancho: number;
+  color: 'verde' | 'amarillo' | 'rojo';
+  excedente: number;
+};

@@ -1,8 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { NOMBRES_CATEGORIAS } from '../data/gastos';
+import { NOMBRES_CATEGORIAS, OPCIONES_FILTRO } from '../data/gastos';
 import type { FiltroCategoria } from '../types/Gasto';
-
-const OPCIONES_FILTRO: FiltroCategoria[] = ['todas', 'comida', 'transporte', 'ocio', 'estudio'];
 
 type PropsFiltrosCategoria = {
   filtroActivo: FiltroCategoria;

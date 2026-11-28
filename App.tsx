@@ -1,14 +1,19 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import FilaGasto from './src/components/FilaGasto';
 import FiltrosCategoria from './src/components/FiltrosCategoria';
-import { GASTOS_INICIALES } from './src/data/gastos';
-import type { FiltroCategoria, Gasto } from './src/types/Gasto';
+import ResumenGastos from './src/components/ResumenGastos';
+import { CATEGORIAS, GASTOS_INICIALES } from './src/data/gastos';
+import type { Categoria, FiltroCategoria, Gasto, MayorGasto, ProgresoPresupuesto } from './src/types/Gasto';
 
 const PRESUPUESTO_MINIMO = 500;
 const PRESUPUESTO_MAXIMO = 5000;
 const AJUSTE_PRESUPUESTO = 100;
+
+function sumarMontos(gastos: Gasto[]) {
+  return gastos.reduce((centavos, gasto) => centavos + Math.round(gasto.monto * 100), 0) / 100;
+}
 
 export default function App() {
   const [gastos, establecerGastos] = useState<Gasto[]>(GASTOS_INICIALES);
@@ -18,10 +23,38 @@ export default function App() {
 
   const enMinimo = presupuesto <= PRESUPUESTO_MINIMO;
   const enMaximo = presupuesto >= PRESUPUESTO_MAXIMO;
-  const gastosVisibles = gastos.filter((gasto) =>
+  const gastosVisibles = useMemo(() => gastos.filter((gasto) =>
     (filtroCategoria === 'todas' || gasto.categoria === filtroCategoria) &&
     (!soloPendientes || !gasto.pagado),
-  );
+  ), [gastos, filtroCategoria, soloPendientes]);
+
+  const totalSemanal = useMemo(() => sumarMontos(gastos), [gastos]);
+  const totalPendiente = useMemo(() => sumarMontos(gastos.filter((gasto) => !gasto.pagado)), [gastos]);
+  const totalVisible = useMemo(() => sumarMontos(gastosVisibles), [gastosVisibles]);
+
+  const mayorGasto = useMemo<MayorGasto | null>(() => {
+    const totales = gastos.reduce<Partial<Record<Categoria, number>>>((montos, gasto) => ({
+      ...montos,
+      [gasto.categoria]: (montos[gasto.categoria] ?? 0) + Math.round(gasto.monto * 100),
+    }), {});
+
+    return CATEGORIAS.reduce<MayorGasto | null>((mayor, categoria) => {
+      const monto = (totales[categoria] ?? 0) / 100;
+      // Al comparar con >, un empate conserva la primera categoría del filtro.
+      return monto > (mayor?.monto ?? 0) ? { categoria, monto } : mayor;
+    }, null);
+  }, [gastos]);
+
+  const progreso = useMemo<ProgresoPresupuesto>(() => {
+    const porcentaje = (totalSemanal / presupuesto) * 100;
+    return {
+      porcentaje,
+      ancho: Math.min(porcentaje, 100),
+      color: totalSemanal > presupuesto ? 'rojo' : totalSemanal < presupuesto * 0.7 ? 'verde' : 'amarillo',
+      excedente: Math.max(0, totalSemanal - presupuesto),
+    };
+  }, [totalSemanal, presupuesto]);
+
   const detalleCategoria = filtroCategoria === 'todas' ? '' : ` de ${filtroCategoria}`;
   const detallePendientes = soloPendientes ? ' pendientes' : '';
   const mensajeVacio = `No hay gastos${detalleCategoria}${detallePendientes}`;
@@ -45,32 +78,18 @@ export default function App() {
   return (
     <ScrollView style={estilos.pantalla} contentContainerStyle={estilos.contenido}>
       <Text accessibilityRole="header" style={estilos.titulo}>Mis gastos de la semana</Text>
-      <View style={estilos.tarjeta}>
-        <Text style={estilos.etiqueta}>Presupuesto semanal</Text>
-        <Text style={estilos.monto}>L {presupuesto.toFixed(2)}</Text>
-        <View style={estilos.acciones}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Reducir presupuesto en 100 lempiras"
-            accessibilityState={{ disabled: enMinimo }}
-            disabled={enMinimo}
-            onPress={() => ajustarPresupuesto(-AJUSTE_PRESUPUESTO)}
-            style={[estilos.boton, enMinimo && estilos.botonDeshabilitado]}
-          >
-            <Text style={estilos.textoBoton}>−100</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Aumentar presupuesto en 100 lempiras"
-            accessibilityState={{ disabled: enMaximo }}
-            disabled={enMaximo}
-            onPress={() => ajustarPresupuesto(AJUSTE_PRESUPUESTO)}
-            style={[estilos.boton, enMaximo && estilos.botonDeshabilitado]}
-          >
-            <Text style={estilos.textoBoton}>+100</Text>
-          </Pressable>
-        </View>
-      </View>
+      <ResumenGastos
+        presupuesto={presupuesto}
+        totalSemanal={totalSemanal}
+        totalPendiente={totalPendiente}
+        totalVisible={totalVisible}
+        mayorGasto={mayorGasto}
+        progreso={progreso}
+        enMinimo={enMinimo}
+        enMaximo={enMaximo}
+        alReducir={() => ajustarPresupuesto(-AJUSTE_PRESUPUESTO)}
+        alAumentar={() => ajustarPresupuesto(AJUSTE_PRESUPUESTO)}
+      />
       <View style={estilos.lista}>
         <Text accessibilityRole="header" style={estilos.subtitulo}>Gastos registrados</Text>
         <FiltrosCategoria filtroActivo={filtroCategoria} alSeleccionar={establecerFiltroCategoria} />
@@ -104,19 +123,5 @@ const estilos = StyleSheet.create({
   subtitulo: { color: '#192B43', fontSize: 20, fontWeight: '700' },
   lista: { gap: 12 },
   filtroPendientes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  tarjeta: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 20, gap: 8 },
   etiqueta: { color: '#475569', fontSize: 16 },
-  monto: { color: '#192B43', fontSize: 32, fontWeight: '700' },
-  acciones: { flexDirection: 'row', gap: 12, marginTop: 8 },
-  boton: {
-    flex: 1,
-    minHeight: 48,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 8,
-    borderRadius: 10,
-    backgroundColor: '#1D4F91',
-  },
-  botonDeshabilitado: { backgroundColor: '#69788D' },
-  textoBoton: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
 });
