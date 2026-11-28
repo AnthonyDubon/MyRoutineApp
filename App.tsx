@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import FilaGasto from './src/components/FilaGasto';
 import FiltrosCategoria from './src/components/FiltrosCategoria';
@@ -14,12 +14,17 @@ export default function App() {
   const [gastos, establecerGastos] = useState<Gasto[]>(GASTOS_INICIALES);
   const [presupuesto, establecerPresupuesto] = useState<number>(1500);
   const [filtroCategoria, establecerFiltroCategoria] = useState<FiltroCategoria>('todas');
+  const [soloPendientes, establecerSoloPendientes] = useState<boolean>(false);
 
   const enMinimo = presupuesto <= PRESUPUESTO_MINIMO;
   const enMaximo = presupuesto >= PRESUPUESTO_MAXIMO;
-  const gastosVisibles = filtroCategoria === 'todas'
-    ? gastos
-    : gastos.filter((gasto) => gasto.categoria === filtroCategoria);
+  const gastosVisibles = gastos.filter((gasto) =>
+    (filtroCategoria === 'todas' || gasto.categoria === filtroCategoria) &&
+    (!soloPendientes || !gasto.pagado),
+  );
+  const detalleCategoria = filtroCategoria === 'todas' ? '' : ` de ${filtroCategoria}`;
+  const detallePendientes = soloPendientes ? ' pendientes' : '';
+  const mensajeVacio = `No hay gastos${detalleCategoria}${detallePendientes}`;
 
   function ajustarPresupuesto(ajuste: number) {
     establecerPresupuesto((anterior) =>
@@ -31,6 +36,10 @@ export default function App() {
     establecerGastos((anteriores) =>
       anteriores.map((gasto) => gasto.id === id ? { ...gasto, pagado: !gasto.pagado } : gasto),
     );
+  }
+
+  function eliminarGasto(id: number) {
+    establecerGastos((anteriores) => anteriores.filter((gasto) => gasto.id !== id));
   }
 
   return (
@@ -65,8 +74,23 @@ export default function App() {
       <View style={estilos.lista}>
         <Text accessibilityRole="header" style={estilos.subtitulo}>Gastos registrados</Text>
         <FiltrosCategoria filtroActivo={filtroCategoria} alSeleccionar={establecerFiltroCategoria} />
+        <View style={estilos.filtroPendientes}>
+          <Text style={estilos.etiqueta}>Solo pendientes</Text>
+          <Switch
+            accessibilityLabel="Solo pendientes"
+            value={soloPendientes}
+            onValueChange={establecerSoloPendientes}
+          />
+        </View>
+        {gastosVisibles.length === 0 && <Text style={estilos.etiqueta}>{mensajeVacio}</Text>}
         {gastosVisibles.map((gasto, indice) => (
-          <FilaGasto key={gasto.id} gasto={gasto} posicion={indice + 1} alAlternarPago={alternarPago} />
+          <FilaGasto
+            key={gasto.id}
+            gasto={gasto}
+            posicion={indice + 1}
+            alAlternarPago={alternarPago}
+            alEliminar={eliminarGasto}
+          />
         ))}
       </View>
     </ScrollView>
@@ -79,6 +103,7 @@ const estilos = StyleSheet.create({
   titulo: { color: '#192B43', fontSize: 28, fontWeight: '700' },
   subtitulo: { color: '#192B43', fontSize: 20, fontWeight: '700' },
   lista: { gap: 12 },
+  filtroPendientes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   tarjeta: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 20, gap: 8 },
   etiqueta: { color: '#475569', fontSize: 16 },
   monto: { color: '#192B43', fontSize: 32, fontWeight: '700' },

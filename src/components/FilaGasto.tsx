@@ -6,9 +6,10 @@ type PropsFilaGasto = {
   gasto: Gasto;
   posicion: number;
   alAlternarPago: (id: number) => void;
+  alEliminar: (id: number) => void;
 };
 
-export default function FilaGasto({ gasto, posicion, alAlternarPago }: PropsFilaGasto) {
+export default function FilaGasto({ gasto, posicion, alAlternarPago, alEliminar }: PropsFilaGasto) {
   const accionPago = gasto.pagado ? 'Marcar como pendiente' : 'Marcar como pagado';
 
   return (
@@ -19,14 +20,24 @@ export default function FilaGasto({ gasto, posicion, alAlternarPago }: PropsFila
       </Text>
       <Text style={estilos.monto}>L {gasto.monto.toFixed(2)}</Text>
       <Text style={estilos.estado}>{gasto.pagado ? 'Pagado' : 'Pendiente'}</Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={gasto.descripcion + '. ' + accionPago}
-        onPress={() => alAlternarPago(gasto.id)}
-        style={estilos.boton}
-      >
-        <Text style={estilos.textoBoton}>{accionPago}</Text>
-      </Pressable>
+      <View style={estilos.acciones}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={gasto.descripcion + '. ' + accionPago}
+          onPress={() => alAlternarPago(gasto.id)}
+          style={[estilos.boton, estilos.botonPago]}
+        >
+          <Text style={estilos.textoBoton}>{accionPago}</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Eliminar ${gasto.descripcion}`}
+          onPress={() => alEliminar(gasto.id)}
+          style={[estilos.boton, estilos.botonEliminar]}
+        >
+          <Text style={estilos.textoEliminar}>Eliminar</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -41,13 +52,15 @@ const estilos = StyleSheet.create({
   estudio: { color: '#166534' },
   monto: { color: '#192B43', fontSize: 16, fontWeight: '600' },
   estado: { color: '#475569' },
+  acciones: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   boton: {
-    alignSelf: 'flex-start',
     minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 12,
-    backgroundColor: '#E8F0FC',
     borderRadius: 8,
   },
+  botonPago: { backgroundColor: '#E8F0FC' },
+  botonEliminar: { backgroundColor: '#FEE2E2' },
   textoBoton: { color: '#1D4F91', fontWeight: '600' },
+  textoEliminar: { color: '#991B1B', fontWeight: '600' },
 });
