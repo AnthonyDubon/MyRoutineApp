@@ -1,20 +1,21 @@
 import { useState } from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { router } from "expo-router";
+import { View, StyleSheet } from "react-native";
 import CustomInput from "../components/CustomInput";
 import CustomButton from "../components/CustomButton";
 
 
-export default function Login ({navigation} : any){
+export default function Login (){
         //hooks de react: useState, useEffect, useMemo, etc. 
         const [email, setEmail] = useState("");
         const [password, setPassword] = useState("");
 
         const handleOnPressLogIn = () => {
-            navigation.navigate("HomeScreen", {email});
+            router.navigate({ pathname: "/home", params: { email } });
         }
 
         const handleOnPressSignUp = () => {
-            navigation.navigate("RegisterScreen")
+            router.navigate("/register");
         }
         const handleOnPressForgotPwd = () => {
             console.log("Imprimiendo desde boton 3");
@@ -22,7 +23,6 @@ export default function Login ({navigation} : any){
     return(
  <View style={styles.container}>
 
-      <Text>Open up App.tsx to start working on your app!</Text>
       <CustomInput  
         onChangeText={setEmail}
         value={email}

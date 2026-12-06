@@ -1,16 +1,13 @@
-import { NativeStackScreenProps } from "@react-navigation/native-stack"
+import { useLocalSearchParams } from "expo-router"
 import { View,Text } from "react-native"
-import { RootStackParamList } from "../navigation/StackNavigator"
+import type { HomeSearchParams } from "../utils/types/NavigationTypes"
 
-// type props = {email: string};
-type props = NativeStackScreenProps <RootStackParamList, 'HomeScreen'>;
-
-export default function Home({route}: props){
-    const {email} = route.params;
+export default function Home(){
+    const {email} = useLocalSearchParams<HomeSearchParams>();
 
     return(
         <View>
-            <Text>Welcome home, {email} </Text>
+            <Text>{email ? `Welcome home, ${email}` : "Welcome home"}</Text>
         </View>
     )
 }
